@@ -57,6 +57,13 @@ if grep -rnP '(?<![\w.$])Color\.(?!qml\b)(?=[A-Za-z_])|\btarget:\s*Color\b(?![.\
   fail "read the palette as Commons.Color (import qs.Commons as Commons); a bare Color is undefined on Qt 6.12"
 fi
 
+# Summoning Mail focuses its own window on whichever workspace it is on, and the
+# bar icon summons instead of toggling (a toggle would close an open window).
+[[ -x scripts/focus-window.sh ]] || fail "scripts/focus-window.sh must stay executable"
+grep -q 'scripts/focus-window.sh' ui/App.qml || fail "App.open must focus the Mail window"
+awk '/function openWindow\(\)/,/^  }/' ui/BarWidget.qml | grep -m1 -E 'summon|toggle' | grep -q summon \
+  || fail "the bar icon must summon Mail, not toggle it"
+
 for dropped in app install.sh install.ps1 docs/index.html scripts/link-plugin.sh scripts/publish.sh \
     scripts/install-backend.sh .github/workflows/pages.yml .github/workflows/native-credentials.yml; do
   [[ ! -e $dropped ]] || fail "$dropped is on maitri-mail's delete list but came back"
@@ -76,7 +83,7 @@ for f in manifest.json backend-version backend-api.json ui/Service.qml ui/BarWid
   [[ -f $plugin/$f ]] || fail "install.sh must stage $f"
 done
 [[ ! -e $plugin/ui/tests ]] || fail "install.sh must not ship ui/tests"
-[[ -x $plugin/scripts/mailto.sh && -x $plugin/scripts/default-mail.sh ]] || fail "plugin scripts must stay executable"
+[[ -x $plugin/scripts/mailto.sh && -x $plugin/scripts/default-mail.sh && -x $plugin/scripts/focus-window.sh ]] || fail "plugin scripts must stay executable"
 [[ ! -x $plugin/manifest.json ]] || fail "plugin data files must not be executable"
 # maitri's PluginRegistry treats any manifest.json or *.manifest.json a few
 # levels below a plugin root as another first-party plugin.

@@ -482,6 +482,7 @@ Item {
     closingFromHost = false
     opened = true
     if (service) service.windowOpen = true
+    if (service && service.pluginDir) Quickshell.execDetached([service.pluginDir + "/scripts/focus-window.sh"])
     if (payload.mailbox && service) service.selectMailbox(String(payload.mailbox))
     if (payload.accountId && service) service.switchTo(String(payload.accountId))
     if (payload.messageId) Qt.callLater(function() {

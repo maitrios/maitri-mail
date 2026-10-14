@@ -284,8 +284,8 @@ from pathlib import Path
 
 widget = Path("BarWidget.qml").read_text()
 open_window = widget[widget.index("function openWindow()"):widget.index("function openMessage(")]
-if "shell.toggle" not in open_window or open_window.index("shell.toggle") > open_window.index("shell.summon"):
-    raise SystemExit("test_source.sh: the bar's main-window action must toggle an open window closed")
+if "shell.summon" not in open_window or open_window.index("shell.summon") > open_window.index("shell.toggle"):
+    raise SystemExit("test_source.sh: the bar's main-window action must summon Mail, which focuses an open window (maitri delta; upstream toggles it closed)")
 pressed = widget[widget.index("onPressed: function(buttonCode)"):]
 pressed = pressed[:pressed.index("\n    }")]
 if "buttonCode === Qt.LeftButton" not in pressed or "root.openWindow()" not in pressed:

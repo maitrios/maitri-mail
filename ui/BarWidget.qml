@@ -104,8 +104,8 @@ BarWidget {
   function openWindow() {
     close()
     if (!bar || !bar.shell) return
-    if (typeof bar.shell.toggle === "function") bar.shell.toggle("maitri.mail", "{}")
-    else if (typeof bar.shell.summon === "function") bar.shell.summon("maitri.mail", "{}")
+    if (typeof bar.shell.summon === "function") bar.shell.summon("maitri.mail", "{}")
+    else if (typeof bar.shell.toggle === "function") bar.shell.toggle("maitri.mail", "{}")
   }
 
   function openMessage(accountId, messageId) {
