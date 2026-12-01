@@ -486,14 +486,17 @@ async fn caldav_verification_tries_the_password_and_names_a_refusal() {
         );
         // Headers only: one read may or may not have the body with them.
         let raw = String::from_utf8(task.await.unwrap()).unwrap();
-        assert!(raw.starts_with("PROPFIND / HTTP/1.1\r\n"), "{raw:?}");
+        assert!(
+            raw.starts_with("PROPFIND / HTTP/1.1\r\n"),
+            "the check is not a PROPFIND"
+        );
         let header = |name: &str| {
             raw.lines()
                 .find_map(|line| {
                     let (key, value) = line.split_once(':')?;
                     key.eq_ignore_ascii_case(name).then(|| value.trim())
                 })
-                .unwrap_or_else(|| panic!("{name} header in {raw:?}"))
+                .unwrap_or_else(|| panic!("missing {name} header"))
         };
         assert_eq!(header("depth"), "0");
         // RFC 7617 Basic for "synthetic:synthetic secret", worked out by hand.
