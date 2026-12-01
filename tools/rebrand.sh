@@ -73,6 +73,7 @@ DELETE_LIST=(
   # maitri ships the shell plugin only.
   'app'
   'tests/test_app_make.py'
+  'tests/test_tooltip_text.py'
   # Upstream's GitHub release, backend download and binary pin machinery.
   # maitri-pkgs builds the backend from source and ships it in maitri-mail.
   'scripts/publish.sh'
