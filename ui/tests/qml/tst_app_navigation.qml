@@ -198,6 +198,7 @@ Item {
       record("act:" + String(action || "") + ":" + String(id || ""))
       return true
     }
+    function openInBrowser(id) { record("browser:" + String(id || "")) }
     function refuseUnavailableAction(action) {
       record("guard:" + String(action || ""))
       if (!refuseMove) return false
@@ -211,6 +212,7 @@ Item {
     service: mailService
     shell: fakeShell
   }
+  TextEdit { id: clipboard; visible: false; textFormat: TextEdit.PlainText }
 
   TestCase {
     name: "AppNavigation"
@@ -288,6 +290,72 @@ Item {
               { tag: "reader", context: "reader" },
               { tag: "compose-subject", context: "compose", field: "compose-subject-field" },
               { tag: "compose-body", context: "compose", field: "compose-body-editor" }]
+    }
+
+    function test_event_description_context_keeps_focus_and_multiline_typing() {
+      app.runShortcut("createEvent", "")
+      var scope = having(app, function(item) { return item.keyContext !== undefined })
+      tryCompare(scope, "keyContext", "eventCompose")
+      wait(0)
+      var notes = named(app, "event-description-field")
+      notes.forceActiveFocus()
+      tryCompare(scope, "keyContext", "eventDescription")
+      wait(0)
+      verify(notes.activeFocus, "the new context must not send focus back to the title")
+      keyClick(Qt.Key_A)
+      keyClick(Qt.Key_Return)
+      keyClick(Qt.Key_B)
+      compare(notes.text, "a\nb")
+      keyClick(Qt.Key_Tab)
+      tryCompare(scope, "keyContext", "eventCompose")
+      verify(!notes.activeFocus)
+      notes.forceActiveFocus()
+      keyClick(Qt.Key_Escape)
+      tryCompare(scope, "keyContext", "list")
+      compare(kinds(), "list")
+    }
+
+    function test_event_preview_mouse_copy_and_close_restore_calendar_navigation_data() {
+      return [{tag:"escape"}, {tag:"back-button"}]
+    }
+
+    function test_event_preview_mouse_copy_and_close_restore_calendar_navigation(data) {
+      app.runShortcut("calendarView", "")
+      var view = having(app, function(item) { return typeof item.activateEvent === "function" })
+      verify(view !== null)
+      view.activateEvent({sourceId:"shared",uid:"preview",summary:"Shared planning session",
+        description:"Read-only notes",start:{ms:Date.now()},end:{ms:Date.now()+3600000}}, true)
+      tryCompare(app, "page", "calendarDetail")
+      wait(0)
+      var title = named(view, "event-title-text")
+      mouseDrag(title, 1, 1, title.width - 3, title.height - 3, Qt.LeftButton)
+      compare(title.selectedText, "Shared planning session")
+      keyClick(Qt.Key_C, Qt.ControlModifier)
+      clipboard.text = ""
+      clipboard.paste()
+      compare(clipboard.text, "Shared planning session")
+      compare(app.composing, false)
+      if (data.tag === "escape") keyClick(Qt.Key_Escape)
+      else {
+        var back = having(view, function(item) { return item.label === "Calendar" && typeof item.activated === "function" })
+        mouseClick(back, back.width / 2, back.height / 2)
+      }
+      tryCompare(view, "detailOpen", false)
+      wait(0)
+      keyClick(Qt.Key_A, Qt.ControlModifier)
+      keyClick(Qt.Key_C, Qt.ControlModifier)
+      clipboard.text = ""
+      clipboard.paste()
+      compare(clipboard.text, "Shared planning session", "closed preview text must not receive selection keys")
+      compare(title.activeFocus, false)
+      keyClick(Qt.Key_C)
+      tryCompare(app, "overlay", "eventComposer")
+      var input = named(app, "event-title-field")
+      tryCompare(input, "activeFocus", true)
+      keyClick(Qt.Key_X)
+      compare(input.text, "x")
+      keyClick(Qt.Key_Escape)
+      tryCompare(app, "composing", false)
     }
 
     function test_control_comma_opens_settings(data) {
@@ -468,6 +536,38 @@ Item {
       tryCompare(app, "composing", false)
     }
 
+    // The picture viewer owns the keys while it is open and gives them back
+    // when it closes: Escape closes the viewer and nothing else, the reader's
+    // own keys work again at once, and the next Escape is the reader's Back.
+    function test_escape_from_the_picture_viewer_returns_the_keys_to_the_reader() {
+      app.openMessage("message-1")
+      mailService.land()
+      var lines = []
+      for (var i = 0; i < 200; i++) lines.push("Line " + i + " of a long message")
+      mailService.selectedBody = ({ text: lines.join("\n"), source: "plain" })
+      waitForRendering(app)
+      compare(kinds(), "list,reader")
+      var reader = having(app, function(item) { return typeof item.openImages === "function" })
+      verify(reader, "the reader is on the page")
+      var png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aLa0AAAAASUVORK5CYII="
+      // What a click on a picture in the body does.
+      reader.openImages([png], false, 0)
+      var viewer = named(reader, "imageViewer")
+      tryCompare(viewer, "opened", true)
+      keyClick(Qt.Key_Escape)
+      tryCompare(viewer, "opened", false)
+      compare(kinds(), "list,reader", "Escape closed the viewer, not the message")
+      var flick = having(reader, function(item) { return item.contentY !== undefined && item.contentHeight > item.height && item.visible })
+      verify(flick, "the long body scrolls")
+      var before = flick.contentY
+      keyClick(Qt.Key_J, Qt.ShiftModifier)
+      tryVerify(function() { return flick.contentY > before }, 1000, "Shift+J scrolls the reader")
+      keyClick(Qt.Key_Escape)
+      tryCompare(app, "currentView", "list")
+      compare(kinds(), "list", "the second Escape is the reader's Back")
+      mailService.selectedBody = ({ text: "Original body", source: "plain" })
+    }
+
     function test_the_shortcut_sheet_closes_before_the_page_under_it() {
       app.openMessage("message-1")
       app.runShortcut("help", "")
@@ -644,6 +744,26 @@ Item {
       compare(selector.currentText, "Week (w)")
       app.runShortcut("calendarDay")
       compare(selector.currentText, "Day (d)")
+    }
+    function test_zoom_keys_reach_the_hours_only_in_the_day_and_week_views() {
+      var directions = []
+      mailService.calendarController = Qt.createQmlObject(
+        'import QtQuick; QtObject { property var events: []; property int hourHeight: 60; signal zoomed(int direction); function zoomHours(direction) { zoomed(direction) } function refresh(startMs, endMs) {} }',
+        app)
+      mailService.calendarController.zoomed.connect(function(direction) { directions.push(direction) })
+      app.showCalendar()
+      waitForRendering(app)
+      app.runShortcut("calendarMonth")
+      app.runShortcut("calendarZoomOut")
+      compare(directions, [])
+      app.runShortcut("calendarWeek")
+      app.runShortcut("calendarZoomOut")
+      app.runShortcut("calendarDay")
+      app.runShortcut("calendarZoomIn")
+      app.runShortcut("calendarZoomReset")
+      compare(directions, [-1, 1, 0])
+      app.runShortcut("mailView")
+      mailService.calendarController = null
     }
     function test_status_error_opens_external_diagnosis_once() {
       mailService.lastError = "Could not confirm AI started. Check the conversation before retrying."
@@ -897,6 +1017,25 @@ Item {
       app.back()
       compare(kinds(), "list,settings")
       compare(mailService.count("discard"), 0)
+    }
+
+    function test_open_in_browser_follows_the_reader_then_the_cursor() {
+      app.cursorId = "message-1"
+      app.runShortcut("openInBrowser", "b")
+      compare(mailService.count("browser:message-1"), 1,
+        "from the list the key opens the cursor row")
+
+      app.openMessage("message-2")
+      mailService.land()
+      app.runShortcut("openInBrowser", "b")
+      compare(mailService.count("browser:message-2"), 1,
+        "with a message open the key opens the one on screen")
+
+      app.backToList()
+      app.cursorId = ""
+      compare(app.runShortcut("openInBrowser", "b"), false,
+        "with no row to open the key does nothing")
+      compare(mailService.count("browser:"), 0, "and sends no browser request")
     }
 
     function test_an_unavailable_move_is_refused_before_the_picker_opens() {

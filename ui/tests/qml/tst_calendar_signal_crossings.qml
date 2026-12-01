@@ -34,6 +34,7 @@ Item {
     property string lastError: ""
     property string lastErrorKind: ""
     function findSource(id) { return source }
+    function rescheduleRefusal(event) { return Calendar.writeRefusal(source, event, "reschedule") }
     function colorKeyFor(id) { return "accent" }
     function refresh(start, end) {}
     function nativeRequest(source, operation, fields, callback) {}
@@ -43,6 +44,7 @@ Item {
     id: view
     anchors.fill: parent
     controller: viewController
+    visibleMonth: new Date(viewController.nowMs)
     textColor: palette.text
     backgroundColor: palette.base
     accentColor: palette.highlight
@@ -67,6 +69,12 @@ Item {
 
     function init() {
       view.closeDetail()
+      // The views take their month and week from the machine clock, while this meeting is dated around the
+      // stand-in controller's clock. Put both on that clock, or the meeting falls outside the visible range
+      // and no row is ever built for it.
+      var now = new Date(viewController.nowMs)
+      view.visibleMonth = new Date(now.getFullYear(), now.getMonth(), 1)
+      view.visibleWeek = now
       view.setView("week")
     }
 

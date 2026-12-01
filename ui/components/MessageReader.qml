@@ -1,9 +1,11 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls as Controls
 import qs.Commons
 import qs.Ui
 import "../message/Direction.js" as Direction
 import "../message/Html.js" as Html
+import "../message/Images.js" as Images
 import "../message/Message.js" as Mail
 import "../message/Mailto.js" as Mailto
 import "../account/Model.js" as Model
@@ -102,20 +104,41 @@ Item {
       root.service.openExternal(opened)
   }
 
-  function openImageMarker(source) {
-    var wanted = String(source || "")
-    if (Html.isRasterDataImage(wanted)) {
-      imagePopover.show(wanted)
-      return
-    }
-    if (!root.service || typeof root.service.fetchDisplayImage !== "function") {
-      imagePopover.showPrepared(wanted, "")
-      return
-    }
-    root.service.fetchDisplayImage(wanted, function(data) {
-      if (!root) return
-      imagePopover.showPrepared(wanted, data)
-    })
+  // The pictures drawn in the body on screen, in the order its links number
+  // them. Plain text numbers its markers over the message's own list instead.
+  readonly property var shownImages: root.shownMode === "reader"
+    ? Images.documentImages(root.readerDocument)
+    : (root.shownMode === "original" ? Images.documentImages(root.bodyDocument) : [])
+
+  // The viewer, at the picture that was clicked, paging through the rest of
+  // this message's pictures: the body's first, then the picture attachments
+  // (only when the backend can prepare their bytes).
+  function openImages(bodySources, plain, at) {
+    var files = messageImages.available ? root.attachments : []
+    var entries = Images.gallery(bodySources, files, plain)
+    // The marker that was clicked is the one picture asked for; the viewer
+    // does not fetch a sender's other remote pictures by paging past them.
+    if (at >= 0 && at < entries.length) entries[at].consented = true
+    imagePopover.openGallery(entries, at)
+  }
+
+  function openImageMarker(number) {
+    var plain = root.shownMode === "plain"
+    var sources = plain ? root.imageSources : root.shownImages
+    if (number < 1 || number > sources.length) return
+    root.openImages(sources, plain, number - 1)
+  }
+
+  // A picture attachment opens in the viewer when this window can draw it;
+  // anything else, HEIC included, opens in another application as before.
+  function openAttachment(attachment) {
+    if (!root.service || !root.summary) return
+    var plain = root.shownMode === "plain"
+    var entries = messageImages.available && Images.viewable(attachment)
+      ? Images.gallery(plain ? root.imageSources : root.shownImages, root.attachments, plain) : []
+    var at = Images.attachmentIndex(entries, attachment)
+    if (at >= 0) imagePopover.openGallery(entries, at)
+    else root.service.openAttachment(root.selectedId, attachment)
   }
 
   function scrollBy(steps) {
@@ -149,7 +172,13 @@ Item {
 
   readonly property var attachments: service ? service.selectedAttachments || [] : []
   property bool attachmentsExpanded: false
-  onSelectedIdChanged: resetAttachments()
+  onSelectedIdChanged: {
+    resetAttachments()
+    headerBlock.contentY = 0
+    // The viewer pages through one message's pictures; another message's
+    // would be under a counter that no longer describes them.
+    imagePopover.close()
+  }
   onServiceChanged: resetAttachments()
   onAttachmentsChanged: if (attachments.length === 0) resetAttachments()
 
@@ -321,15 +350,23 @@ Item {
 
   // --------------------------------------------------------------- headers
 
-  Item {
+  Flickable {
     id: headerBlock
+    objectName: "reader-header"
     visible: !!root.summary
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.margins: root.pageInset
-    implicitHeight: (backBar.visible ? backBar.implicitHeight + Style.space(14) : 0)
+    contentHeight: (backBar.visible ? backBar.implicitHeight + Style.space(14) : 0)
       + headerColumn.implicitHeight
+    implicitHeight: Math.min(contentHeight, root.height * 0.45)
+    contentWidth: width
+    clip: true
+    flickableDirection: Flickable.VerticalFlick
+    boundsBehavior: Flickable.StopAtBounds
+    WheelScroller { view: headerBlock }
+    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
     BackBar {
       id: backBar
@@ -425,15 +462,16 @@ Item {
 
       Text {
         id: fromLine
+        objectName: "reader-from"
         width: parent.width
         textFormat: Text.PlainText
         text: root.summary
-          ? root.summary.from.display + "  <" + root.summary.from.email + ">"
+          ? Mail.fullAddress(root.summary.from)
           : ""
         color: root.textColor
         font.family: root.panelFontFamily
         font.pixelSize: Style.font.bodySmall
-        elide: Text.ElideRight
+        wrapMode: Text.Wrap
         horizontalAlignment: root.headerAlignment
 
         TapHandler {
@@ -445,30 +483,94 @@ Item {
         }
       }
 
-      // Everyone the message went to — To, Cc and Bcc, which a sent message
-      // carries — so a right-click on the line can name any of them.
+      Repeater {
+        model: ["to", "cc", "bcc"]
+        delegate: Column {
+          id: recipientRow
+          required property string modelData
+          readonly property var addresses: root.summary ? (root.summary[modelData] || []) : []
+          property bool expanded: false
+          readonly property string messageId: root.selectedId
+          onMessageIdChanged: expanded = false
+          width: headerColumn.width
+          visible: addresses.length > 0
+          Text {
+            id: recipientLine
+            objectName: "reader-" + recipientRow.modelData
+            width: parent.width
+            textFormat: Text.PlainText
+            text: (recipientRow.modelData === "to" ? "To: "
+              : recipientRow.modelData === "cc" ? "Cc: " : "Bcc: ")
+              + Mail.fullAddressList(recipientRow.addresses)
+            color: root.dimColor
+            font.family: root.panelFontFamily
+            font.pixelSize: Style.font.caption
+            wrapMode: Text.Wrap
+            maximumLineCount: recipientRow.expanded ? 2147483647 : 2
+            elide: Text.ElideRight
+            horizontalAlignment: root.headerAlignment
+
+            TapHandler {
+              acceptedButtons: Qt.RightButton
+              onTapped: function(eventPoint) {
+                var scene = recipientLine.mapToGlobal(eventPoint.position.x, eventPoint.position.y)
+                root.addressMenuRequested(recipientRow.addresses, scene.x, scene.y)
+              }
+            }
+          }
+          Controls.Button {
+            id: moreButton
+            objectName: "reader-" + recipientRow.modelData + "-more"
+            visible: recipientRow.expanded || recipientLine.truncated
+            text: recipientRow.expanded ? "Show less"
+              : "Show all " + recipientRow.addresses.length + " " + recipientRow.modelData + " recipients"
+            padding: Style.space(4)
+            focusPolicy: Qt.StrongFocus
+            Keys.onShortcutOverride: function(event) {
+              // Space activates this focused control rather than selecting mail.
+              if (event.key === Qt.Key_Space && event.modifiers === Qt.NoModifier)
+                event.accepted = true
+            }
+            contentItem: Text {
+              text: moreButton.text
+              textFormat: Text.PlainText
+              color: moreButton.hovered || moreButton.activeFocus ? root.textColor : root.dimColor
+              font.family: root.panelFontFamily
+              font.pixelSize: Style.font.caption
+            }
+            background: Rectangle {
+              radius: Style.cornerRadius
+              color: moreButton.hovered || moreButton.activeFocus
+                ? Style.hoverFillFor(root.textColor, root.accentColor) : "transparent"
+              border.width: moreButton.activeFocus ? Style.normalBorderWidth : 0
+              border.color: root.accentColor
+            }
+            // Standard navigation inside the focused, scrollable disclosure.
+            Keys.onPressed: function(event) {
+              var step = event.key === Qt.Key_PageDown ? headerBlock.height
+                : event.key === Qt.Key_PageUp ? -headerBlock.height : 0
+              if (!step) return
+              headerBlock.contentY = Math.max(0, Math.min(
+                headerBlock.contentHeight - headerBlock.height, headerBlock.contentY + step))
+              event.accepted = true
+            }
+            onClicked: {
+              recipientRow.expanded = !recipientRow.expanded
+              if (!recipientRow.expanded) headerBlock.contentY = 0
+            }
+          }
+        }
+      }
+
       Text {
-        id: toLine
         width: parent.width
         textFormat: Text.PlainText
-        text: root.summary
-          ? "to " + Mail.formatAddressList(root.summary.to, 3) + " · " + root.summary.fullTime
-          : ""
+        text: root.summary ? root.summary.fullTime : ""
         color: root.dimColor
         font.family: root.panelFontFamily
         font.pixelSize: Style.font.caption
-        elide: Text.ElideRight
+        wrapMode: Text.Wrap
         horizontalAlignment: root.headerAlignment
-
-        TapHandler {
-          acceptedButtons: Qt.RightButton
-          onTapped: function(eventPoint) {
-            if (!root.summary) return
-            var all = (root.summary.to || []).concat(root.summary.cc || [], root.summary.bcc || [])
-            var scene = toLine.mapToGlobal(eventPoint.position.x, eventPoint.position.y)
-            root.addressMenuRequested(all, scene.x, scene.y)
-          }
-        }
       }
     }
   }
@@ -584,14 +686,19 @@ Item {
         && !root.remoteImagesAllowed && root.remoteImages > 0
       text: (root.remoteImages === 1 ? "1 image is blocked" : root.remoteImages + " images are blocked")
         + ": loading them tells the sender this message was opened"
-      // What the button does is turn them on for every message, and Settings
-      // is where that is turned back off — so it says "always" rather than
-      // letting somebody find out afterwards.
+      // Two answers, narrowest first. "Show images" is this message only: the
+      // grant ends when another message opens, and nothing is remembered.
+      // "Always show" turns them on for every message, and Settings is where
+      // that is turned back off — so it says "always" rather than letting
+      // somebody find out afterwards.
+      objectName: "blockedImagesNotice"
+      secondaryLabel: "Show images"
       actionLabel: "Always show"
       textColor: root.textColor
       dimColor: root.dimColor
       accentColor: root.accentColor
       panelFontFamily: root.panelFontFamily
+      onSecondaryActivated: if (root.service) root.service.showMessageImages()
       onActivated: if (root.service) root.service.showRemoteImages()
     }
 
@@ -718,7 +825,8 @@ Item {
             quote: root.dimColor,
             fontSize: root.bodyFontSize,
             maxImageWidth: root.imageWidth,
-            direction: root.bodyDirection
+            direction: root.bodyDirection,
+            linkImages: true
           }))
         : (root.shownMode === "original"
           ? Html.documentFor(root.bodyDocument, ({
@@ -729,7 +837,8 @@ Item {
               padding: 0,
               maxImageWidth: root.imageWidth,
               compact: root.narrowBody,
-              direction: root.bodyDirection
+              direction: root.bodyDirection,
+              linkImages: true
             }))
           : Html.plainTextDocument(root.service ? root.service.selectedBody.text : "",
               ({
@@ -751,10 +860,10 @@ Item {
       onLinkActivated: function(link) {
         var image = Html.imageLinkIndex(link)
         if (image > 0) {
-          var sources = root.imageSources
-          // The marker names the sender's src. Qt must not fetch that URL
-          // itself: the account prepares raster bytes, or the popover refuses.
-          if (image <= sources.length) root.openImageMarker(sources[image - 1])
+          // A plain-text marker names the sender's src. Qt must not fetch that
+          // URL itself: the account prepares raster bytes, or the viewer
+          // refuses. A picture in the other two modes is already prepared.
+          root.openImageMarker(image)
           return
         }
         root.openLink(link)
@@ -770,7 +879,10 @@ Item {
         cursorShape: bodyText.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor
         onPressed: function(mouse) {
           var scene = bodyText.mapToGlobal(mouse.x, mouse.y)
-          textMenu.openAt(bodyText, scene.x, scene.y, bodyText.linkAt(mouse.x, mouse.y))
+          var link = bodyText.linkAt(mouse.x, mouse.y)
+          // A picture's viewer link is not an address: nothing to open
+          // elsewhere or copy, so the menu offers the text actions only.
+          textMenu.openAt(bodyText, scene.x, scene.y, Html.imageLinkIndex(link) > 0 ? "" : link)
         }
         onWheel: function(wheel) {
           if (!(wheel.modifiers & Qt.ControlModifier)) {
@@ -885,10 +997,7 @@ Item {
             dimColor: root.dimColor
             dimmerColor: root.dimmerColor
             panelFontFamily: root.panelFontFamily
-            onOpenRequested: function(attachment) {
-              if (root.service && root.summary)
-                root.service.openAttachment(root.selectedId, attachment)
-            }
+            onOpenRequested: function(attachment) { root.openAttachment(attachment) }
             onSaveRequested: function(attachment) {
               // `selectedId`, like every other action on this message: `summary.id`
               // is the id the owning account issued, which reaches no mailbox in a
@@ -1166,12 +1275,49 @@ Item {
     }
   }
 
+  MessageImages {
+    id: messageImages
+    service: root.service
+  }
+
   ImagePopover {
     id: imagePopover
+    objectName: "imageViewer"
     textColor: root.textColor
     dimColor: root.dimColor
     popupBackgroundColor: root.popupBackgroundColor
     popupBorderColor: root.popupBorderColor
     panelFontFamily: root.panelFontFamily
+    onLoadRequested: function(entry, index) {
+      var generation = imagePopover.generation
+      function deliver(data, failure) {
+        // Only into the opening that asked: closing the viewer or opening it
+        // on other pictures in the meantime leaves the answer nowhere to go.
+        if (imagePopover.generation === generation) imagePopover.provide(index, data, failure)
+      }
+      if (entry.kind === "attachment") {
+        messageImages.attachmentImage(entry.attachment, true, deliver)
+      } else if (root.service && typeof root.service.fetchDisplayImage === "function") {
+        // A sender's server that does not answer and one that sends something
+        // that is not a picture look the same from here: both may be retried.
+        root.service.fetchDisplayImage(entry.requested, function(data) {
+          deliver(data, Html.isRasterDataImage(String(data || "")) ? "" : "download")
+        })
+      } else {
+        deliver("")
+      }
+    }
+    onSaveRequested: function(entry) {
+      messageImages.save(entry, function(text, detail) {
+        imagePopover.status = text
+        imagePopover.statusDetail = detail || ""
+      })
+    }
+    onOpenRequested: function(entry) {
+      messageImages.openExternally(entry, function(text, detail) {
+        imagePopover.status = text
+        imagePopover.statusDetail = detail || ""
+      })
+    }
   }
 }

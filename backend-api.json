@@ -1,6 +1,6 @@
 {
-  "apiVersion": 9,
-  "releasedApiVersion": 9,
+  "apiVersion": 10,
+  "releasedApiVersion": 10,
   "protocolVersion": 1,
   "methods": [
     "system.info",
@@ -89,9 +89,11 @@
     "cache.calendarRead",
     "cache.calendarPut",
     "contacts.suggest",
+    "contacts.google",
     "attachment.read",
     "attachment.store",
     "attachment.storeUpload",
+    "attachment.image",
     "public.image",
     "public.unsubscribe",
     "calendar.request",
@@ -99,6 +101,7 @@
     "calendar.attendance",
     "calendar.saveInvitation",
     "calendar.reminders",
+    "calendar.verify",
     "auth.form",
     "auth.begin",
     "auth.poll",
@@ -1355,6 +1358,17 @@
       }
     },
     {
+      "name": "Google Contacts refuses an account that is not a Gmail address",
+      "method": "contacts.google",
+      "params": {
+        "accountId": "imap:synthetic@example.invalid"
+      },
+      "errorCode": -32602,
+      "equals": {
+        "message": "Invalid params"
+      }
+    },
+    {
       "name": "Microsoft 365 provider rules",
       "method": "providers.snapshot",
       "params": {},
@@ -1502,6 +1516,120 @@
       "errorCode": -32000,
       "equals": {
         "message": "auth_account_missing"
+      }
+    },
+    {
+      "name": "Calendar validation errors preserve safe context",
+      "method": "calendar.saveInvitation",
+      "params": {
+        "source": {
+          "kind": "google",
+          "accountId": "synthetic@example.org"
+        }
+      },
+      "errorCode": -32000,
+      "equals": {
+        "message": "calendar_invalid_input",
+        "data": {
+          "provider": "google",
+          "operation": "saveInvitation",
+          "stage": "validation"
+        }
+      }
+    },
+    {
+      "name": "Calendar authentication errors preserve safe context",
+      "method": "calendar.request",
+      "params": {
+        "source": {
+          "kind": "google"
+        },
+        "operation": "lookup",
+        "uid": "synthetic"
+      },
+      "errorCode": -32602,
+      "equals": {
+        "message": "Invalid params",
+        "data": {
+          "provider": "google",
+          "operation": "lookup",
+          "stage": "authentication"
+        }
+      }
+    },
+    {
+      "name": "CalDAV verification refuses a plain-http address before any request",
+      "method": "calendar.verify",
+      "params": {
+        "source": {
+          "kind": "caldav",
+          "url": "http://calendar.example.invalid/dav/",
+          "username": "synthetic"
+        },
+        "password": "synthetic-secret"
+      },
+      "errorCode": -32000,
+      "equals": {
+        "message": "calendar_invalid_url",
+        "data": {
+          "provider": "caldav",
+          "operation": "verify",
+          "stage": "validation"
+        }
+      }
+    },
+    {
+      "name": "CalDAV verification requires the password it is to check",
+      "method": "calendar.verify",
+      "params": {
+        "source": {
+          "kind": "caldav",
+          "url": "https://calendar.example.invalid/dav/",
+          "username": "synthetic"
+        }
+      },
+      "errorCode": -32000,
+      "equals": {
+        "message": "calendar_invalid_input",
+        "data": {
+          "provider": "caldav",
+          "operation": "verify",
+          "stage": "validation"
+        }
+      }
+    },
+    {
+      "name": "Attachment pictures are returned as checked raster data",
+      "method": "attachment.image",
+      "params": {
+        "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8_x8AAwMCAO-aLa0AAAAASUVORK5CYII"
+      },
+      "equals": {
+        "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aLa0AAAAASUVORK5CYII="
+      }
+    },
+    {
+      "name": "Attachment bytes that are not a picture are refused",
+      "method": "attachment.image",
+      "params": {
+        "data": "bm90IGEgcGljdHVyZQ"
+      },
+      "errorCode": -32000,
+      "equals": {
+        "message": "public_image_refused"
+      }
+    },
+    {
+      "name": "Attachment pictures absent from the message cache answer without the network",
+      "method": "attachment.image",
+      "params": {
+        "accountId": "imap:synthetic@example.invalid",
+        "id": "1:INBOX",
+        "attachmentId": "part:2"
+      },
+      "errorCode": -32000,
+      "equals": {
+        "message": "attachment_image_unavailable"
       }
     },
     {

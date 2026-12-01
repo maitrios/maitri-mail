@@ -4,6 +4,8 @@ maitri mail is a native email and calendar app with multiple accounts and keyboa
 
 <img width="800" alt="maitri mail — reading mail with AI assistance" src="docs/images/full-mail.webp" />
 
+**If this helps you, please [sponsor me](https://github.com/sponsors/huacnlee).**
+
 ## Install
 
 ### maitri plugin
@@ -83,6 +85,17 @@ o.bind("SUPER + SHIFT + G", "maitri mail", "maitri-shell shell toggle maitri.mai
 
 Press `?` in maitri mail for the shortcut sheet, or see the [keyboard guide](docs/KEYS.md).
 
+## Text size
+
+maitri mail follows the maitri font settings, so the whole window (text, icons and spacing) scales with `base-size` in `~/.config/maitri/shell.toml`:
+
+```toml
+[font]
+base-size = 14
+```
+
+The change applies without a restart. To enlarge only the message body, use `Ctrl+=` / `Ctrl+-` / `Ctrl+0` in the reader; the zoom is remembered. Prefer these over `QT_SCALE_FACTOR`, which scales the window like an image, halves the usable space at `2` and blurs at fractional values.
+
 ## Help and contributing
 
 - [Backend installation, updates, release flow, and recovery](docs/BACKEND-RUNTIME.md)
@@ -91,3 +104,12 @@ Press `?` in maitri mail for the shortcut sheet, or see the [keyboard guide](doc
 maitri mail is an independent project and is not affiliated with Google, Microsoft or 37signals. Gmail, Outlook and HEY belong to their respective trademark owners.
 
 Licensed under the [MIT License](LICENSE).
+
+## More projects
+
+- [Disktree](https://huacnlee.github.io/disktree/) — A native disk-space explorer for macOS and Linux. See what fills your disk as a nested treemap, and review every path before removing anything.
+- [Omasend](https://huacnlee.github.io/omasend/) — A native LocalSend client. Share files, folders, screenshots, and text over your local network, with no account or cloud upload.
+- [Noop](https://huacnlee.github.io/noop/) — Your own AI team. Claude Code and Codex agents on your own computers do the daily work and only ask when something really needs you.
+- [huacnlee/cargo](https://huacnlee.github.io/cargo/) — A drop-in Cargo fork: every git worktree of a project shares one build directory, which stays under a size limit on its own.
+- [maitri-mihoro](https://github.com/huacnlee/maitri-mihoro) — A maitri bar panel for Mihoro. Monitor your proxy, switch between Rule, Global, and Direct modes, and manage subscriptions.
+- [maitri-which-key](https://github.com/huacnlee/maitri-which-key) — Which Key for the desktop. Hold Super to see a shortcut guide drawn from your active maitri and Hyprland keybindings.

@@ -63,11 +63,17 @@ DELETE_LIST=(
   'install.sh'
   'install.ps1'
   'docs/index.html'
+  # The Pages site's privacy policy and terms, written for omamail's own
+  # shipped Google OAuth client. maitri ships no client and hosts no site.
+  'docs/privacy.html'
+  'docs/terms.html'
+  'docs/legal.css'
   'tests/test_website_install.py'
   # The standalone Qt desktop app and its macOS, Windows and Linux archives.
   # maitri ships the shell plugin only.
   'app'
   'tests/test_app_make.py'
+  'tests/test_tooltip_text.py'
   # Upstream's GitHub release, backend download and binary pin machinery.
   # maitri-pkgs builds the backend from source and ships it in maitri-mail.
   'scripts/publish.sh'
@@ -152,6 +158,7 @@ PERL_REWRITE='
     for my $i (0..$#p) { my $t = $p[$i]; s/\Q$t\E/\x01P${i}\x01/g; }
     s/((?:summon|toggle|hide|call|serviceFor)\(\s*)"omamail"/$1"maitri.mail"/g;
     s/(\bshell\s+(?:summon|toggle|hide|call)\s+)omamail\b/$1maitri.mail/g;
+    s/(["\x27](?:summon|toggle|hide|call)["\x27],\s*)(["\x27])omamail\2/$1$2maitri.mail$2/g;
     s/(\bplugin\s+(?:add|enable|disable|update|remove)\s+)omamail\b/$1maitri.mail/g;
     s/(\bid"?\s*:\s*)"omamail"/$1"maitri.mail"/g;
     s/(\bid\s*[!=]==?\s*)"omamail"/$1"maitri.mail"/g;

@@ -100,11 +100,15 @@ DropArea {
   // counts as an edit — it is one — so the signature is not placed over it.
   property string draftKey: newDraftKey()
   function newDraftKey() { return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2) }
-  function currentFields() {
+  // `shared` hands out the live attachment entries (whose `data` can be
+  // megabytes of base64) instead of a private copy. Bindings re-evaluate on
+  // every keystroke, so they must take the shared form; only a request that
+  // actually leaves for the agent takes the copy.
+  function currentFields(shared) {
     return ({ to: toField.text, cc: ccField.text, bcc: bccField.text,
       subject: subjectField.text, body: Agent.replyOnly(bodyEdit.text, retainedReplyQuote()),
       from: fromEmail, accountId: accountId, draftId: sourceDraftId, draftKey: draftKey, replyMessageId: replyMessageId,
-      envelope: outgoingEnvelope() })
+      envelope: outgoingEnvelope(shared) })
   }
 
   property string agentParentJobId: ""
@@ -113,12 +117,26 @@ DropArea {
     if (mode !== "reply" && mode !== "replyAll") return ""
     return Agent.replyOnly(bodyEdit.text, bodyQuote) !== bodyEdit.text ? bodyQuote : ""
   }
-  function outgoingEnvelope() {
+  function toggleReplyHistory() {
+    if (!bodyQuote || (mode !== "reply" && mode !== "replyAll")) return
+    var body = bodyEdit.text
+    var reply = Agent.replyOnly(body, bodyQuote)
+    if (reply !== body) bodyEdit.remove(reply.length, bodyEdit.length)
+    else bodyEdit.insert(bodyEdit.length, "\n\n" + bodyQuote)
+    bodyWasEdited = true
+    noteUserModified()
+  }
+  // Who the draft is, without its contents: enough to find its agent jobs.
+  function draftIdentity() {
+    return ({ from: fromEmail, accountId: accountId, draftId: sourceDraftId, draftKey: draftKey,
+      replyMessageId: replyMessageId, subject: subjectField.text })
+  }
+  function outgoingEnvelope(shared) {
     if (forwardAttachmentsLoading || forwardAttachmentError !== "" || attachmentHostPending || attachmentReadPending || attachJobs.length > 0) return null
     return {accountId: accountId, draftKey: draftKey, from: fromEmail,
       to: toField.text, cc: ccField.text, bcc: bccField.text, replyTo: replyToField.text,
       subject: subjectField.text, body: bodyEdit.text,
-      attachments: JSON.parse(JSON.stringify(allOutgoingAttachments())), draftId: sourceDraftId,
+      attachments: shared ? allOutgoingAttachments() : JSON.parse(JSON.stringify(allOutgoingAttachments())), draftId: sourceDraftId,
       threadId: mode === "forward" ? "" : threadId, inReplyTo: mode === "forward" ? "" : inReplyTo,
       replyMessageId: replyMessageId, replyQuote: retainedReplyQuote()}
   }
@@ -126,17 +144,25 @@ DropArea {
     begin("new", null, "", [])
     restoreDraft(Agent.proposalDraft(envelope, parentId, draftKey))
   }
-  function applyProposal(envelope) {
+  function applyProposal(envelope, edits, source) {
     if (!opened || String(envelope.accountId) !== accountId) return false
     if (envelope.draftKey ? String(envelope.draftKey) !== draftKey
         : !replyMessageId || String(envelope.replyMessageId || "") !== replyMessageId) return false
-    bodyQuote = String(envelope.replyQuote || "")
+    var quote = retainedReplyQuote()
+    if (edits && edits.includeHistory !== undefined && source && quote === String(source.replyQuote || ""))
+      quote = edits.includeHistory ? String(envelope.replyQuote || "") : ""
+    if (edits && edits.to !== undefined && source && toField.text === String(source.to || "")) toField.text = envelope.to
+    if (edits && edits.cc !== undefined && source && ccField.text === String(source.cc || "")) {
+      ccField.text = envelope.cc
+      ccVisible = ccField.text !== ""
+    }
+    var reply = Agent.replyOnly(envelope.body, envelope.replyQuote)
     subjectField.text = String(envelope.subject)
-    replaceBody(envelope.body)
+    replaceBody(quote ? reply + "\n\n" + quote : reply)
     return true
   }
-  function sendProposal(envelope, proposalId, parentId) {
-    if (!service || proposalRoutingChanged(envelope)) return false
+  function sendProposal(envelope, proposalId, parentId, source) {
+    if (!service || proposalRoutingChanged(source || envelope)) return false
     // Prepare a real recovery draft before dispatch, without replacing newer
     // manual edits. Undo and failures use the same parked-draft path as Send.
     var draft = Agent.proposalDraft(envelope, parentId, String(envelope.draftKey || newDraftKey()))
@@ -159,6 +185,7 @@ DropArea {
       || String(envelope.cc || "") !== ccField.text
       || String(envelope.bcc || "") !== bccField.text
       || String(envelope.replyTo || "") !== replyToField.text
+      || String(envelope.replyQuote || "") !== retainedReplyQuote()
   }
 
   function replaceBody(text) {
@@ -1651,7 +1678,7 @@ DropArea {
         onTextChanged: root.noteDraftChanged()
         onAccepted: bodyEdit.forceActiveFocus()
         Keys.priority: Keys.BeforeItem
-        Keys.onPressed: root.pasteKey(event)
+        Keys.onPressed: function(event) { root.pasteKey(event) }
       }
 
       PanelSeparator {
@@ -1659,6 +1686,16 @@ DropArea {
         width: parent.width
         foreground: root.textColor
       }
+    }
+
+    Button {
+      objectName: "compose-reply-history"
+      visible: (root.mode === "reply" || root.mode === "replyAll") && root.bodyQuote !== ""
+      x: root.formInset
+      text: root.retainedReplyQuote() ? "Remove quoted history" : "Add original quoted history"
+      foreground: root.textColor
+      fontSize: Style.font.caption
+      onClicked: root.toggleReplyHistory()
     }
 
     Item {
@@ -1908,7 +1945,7 @@ DropArea {
         }
       }
       Keys.priority: Keys.BeforeItem
-      Keys.onPressed: root.pasteKey(event)
+      Keys.onPressed: function(event) { root.pasteKey(event) }
     }
   }
 

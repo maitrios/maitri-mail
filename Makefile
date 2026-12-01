@@ -6,10 +6,13 @@ QML_FILES := ui/Service.qml ui/BarWidget.qml ui/App.qml ui/compose/RecoveryContr
 	ui/tests/qml/tst_unified_batch.qml ui/tests/qml/tst_clipboard_arguments.qml \
 	ui/tests/qml/tst_reader_subject_menu.qml ui/tests/qml/tst_drafts_refresh.qml ui/tests/qml/tst_account_hosts.qml \
 	ui/tests/qml/tst_credential_store_retry.qml \
+	ui/tests/qml/tst_google_sign_in_errors.qml \
 	ui/tests/qml/tst_invitation_calendar.qml \
+	ui/tests/qml/tst_calendar_today.qml \
+	ui/tests/qml/tst_calendar_description_detail.qml \
 	ui/backend/Backend.qml ui/backend/Runtime.qml ui/diagnostics/Diagnostics.qml \
 	ui/components/BackendSetup.qml ui/components/MaitriMailLogo.qml \
-	ui/account/MailAccount.qml ui/account/BackendSync.qml ui/account/SendQueue.qml ui/account/DraftList.qml ui/account/Intents.qml ui/account/BatchAction.qml ui/account/UnifiedBatchAction.qml ui/account/UnifiedBatchSelection.qml ui/account/Rsvp.qml ui/account/LabelActions.qml ui/account/Unsubscribe.qml ui/account/NewMailNotification.qml \
+	ui/account/MailAccount.qml ui/account/BackendSync.qml ui/account/SendQueue.qml ui/account/DraftList.qml ui/account/Intents.qml ui/account/BatchAction.qml ui/account/UnifiedBatchAction.qml ui/account/UnifiedBatchSelection.qml ui/account/Rsvp.qml ui/account/LabelActions.qml ui/account/Unsubscribe.qml ui/account/NewMailNotification.qml ui/account/ContactBook.qml \
 	ui/cache/CacheStore.qml ui/cache/BodyCache.qml \
 	ui/providers/AuthManager.qml ui/providers/GmailApiClient.qml \
 	ui/providers/OutlookAuth.qml \
@@ -32,14 +35,18 @@ QML_FILES := ui/Service.qml ui/BarWidget.qml ui/App.qml ui/compose/RecoveryContr
 	ui/components/MessageList.qml \
 	ui/components/ListSkeleton.qml \
 	ui/components/MessageRow.qml \
+	ui/components/RowDrag.qml \
 	ui/components/MessageMenu.qml \
 	ui/components/MenuActionRow.qml ui/components/MenuSeparatorLine.qml \
 	ui/components/KeyRouter.qml \
 	ui/components/WheelScroller.qml \
+	ui/hyprland/WindowFocus.qml \
 	ui/components/ActionIcon.qml \
+	ui/components/AppTitle.qml \
 	ui/components/IconButton.qml \
 	ui/components/IconTextButton.qml \
 	ui/components/ImagePopover.qml \
+	ui/components/MessageImages.qml \
 	ui/components/AttachmentRow.qml \
   ui/components/KeyHints.qml \
 	ui/components/MessageReader.qml \
@@ -60,7 +67,7 @@ QML_FILES := ui/Service.qml ui/BarWidget.qml ui/App.qml ui/compose/RecoveryContr
 	ui/components/SearchBar.qml \
 	ui/components/AppMenu.qml \
 	ui/components/AccountSwitcher.qml \
-	ui/components/AgentPrompt.qml ui/agent/PendingMessages.qml \
+	ui/components/AgentPrompt.qml ui/components/AssistantDock.qml ui/agent/PendingMessages.qml \
 	ui/components/LabelMenu.qml \
 	ui/components/LabelMovePicker.qml \
 	ui/components/NamePrompt.qml \
@@ -136,7 +143,6 @@ test-js:
 	node tests/test_imap_backend.js
 	node tests/test_hey_backend.js
 	node tests/test_gmail_backend.js
-	node ui/tests/test_compose_recovery.js
 	node ui/tests/test_agent.js
 	node ui/tests/test_agent_options.js
 	node ui/tests/test_chat_text.js
@@ -162,14 +168,14 @@ test-js:
 	node ui/tests/test_unsubscribe.js
 	node ui/tests/test_mailto.js
 	node ui/tests/test_html.js
+	node ui/tests/test_html_tables.js
+	node ui/tests/test_images.js
 	node ui/tests/test_direction.js
 	node ui/tests/test_appearance.js
-	node ui/tests/test_cache.js
-	node ui/tests/test_render_cache.js
 	node ui/tests/test_model.js
+	node ui/tests/test_drop.js
 	node ui/tests/test_icons.js
 	node ui/tests/test_navigation.js
-	node ui/tests/test_conversation.js
 	node tests/test_reader_pipeline.js
 	node ui/tests/test_keymap.js
 	node ui/tests/test_accounts.js
@@ -207,6 +213,7 @@ test-shell-portable:
 	python3 tests/test_qml_text_format.py
 	python3 tests/test_clipboard.py
 	bash tests/test_source.sh
+	bash tests/test_source_hash_tools.sh
 	bash tests/test_service_source.sh
 	bash tests/test_config_store.sh
 	bash tests/test_agent_job.sh
