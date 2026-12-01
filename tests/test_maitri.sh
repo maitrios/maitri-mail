@@ -90,6 +90,8 @@ grep -qF "$placeholder)" tools/sync-upstream.sh || fail "tools/sync-upstream.sh 
   # brand is assembled so this file holds no upstream token itself.
   brand=oma; brand+=mail
   printf "argv = ['x', 'shell', 'summon', '%s', s]\nargs = [\"toggle\", \"%s\"]\n" "$brand" "$brand" > "$repo/probe.py"
+  # Upstream's lock is sorted with the old name; the rename must re-sort it.
+  printf '# lock\nversion = 4\n\n[[package]]\nname = "a"\nversion = "1.0.0"\n\n[[package]]\nname = "n"\nversion = "1.0.0"\n\n[[package]]\nname = "%s"\nversion = "1.2.3"\n' "$brand" > "$repo/Cargo.lock"
   cd "$repo"
   git init -q -b upstream
   git add -A
@@ -97,6 +99,8 @@ grep -qF "$placeholder)" tools/sync-upstream.sh || fail "tools/sync-upstream.sh 
   [[ $(git ls-files .github) == "$placeholder" ]] || fail "rebrand --all must delete upstream's .github/ but keep $placeholder"
   [[ $(<probe.py) == "argv = ['x', 'shell', 'summon', 'maitri.mail', s]"$'\n''args = ["toggle", "maitri.mail"]' ]] \
     || fail "rebrand must map the plugin id in an argv list to maitri.mail: $(<probe.py)"
+  [[ $(grep '^name' Cargo.lock | tr '\n' ' ') == 'name = "a" name = "maitri-mail" name = "n" ' ]] \
+    || fail "rebrand --all must re-sort Cargo.lock after renaming the package"
 )
 mkdir -p "$tmp/bin"
 printf '#!/bin/sh\nprintf "maitri-mail 0.0.0\\n"\n' > "$tmp/bin/maitri-mail"

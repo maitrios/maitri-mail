@@ -284,11 +284,47 @@ if [[ $mode == "all" && $(git branch --show-current) != "upstream" ]]; then
   exit 1
 fi
 
+# Why: the package rename moves maitri-mail out of the place Cargo sorts the
+# lockfile's [[package]] entries into (by name, then version, then source), so
+# the next `cargo` run rewrites the file and every sync conflicts on it. Sort
+# the entries the way Cargo writes them; their contents are unchanged.
+sort_lockfile() {
+  [[ -f Cargo.lock ]] || return 0
+  python3 - <<'LOCK'
+import re
+from pathlib import Path
+
+path = Path("Cargo.lock")
+text = path.read_text()
+head, sep, rest = text.partition("[[package]]\n")
+if not sep:
+    raise SystemExit(0)
+blocks = ["[[package]]\n" + b for b in rest.split("[[package]]\n")]
+
+def field(block, name):
+    match = re.search(r'^' + name + r' = "([^"]*)"$', block, re.M)
+    return match.group(1) if match else ""
+
+def version_key(version):
+    core, _, pre = version.partition("+")[0].partition("-")
+    numbers = tuple(int(part) if part.isdigit() else 0 for part in core.split("."))
+    return numbers, pre == "", pre
+
+def key(block):
+    return field(block, "name"), version_key(field(block, "version")), field(block, "source")
+
+body = "".join(b if b.endswith("\n\n") else b.rstrip("\n") + "\n\n" for b in sorted(blocks, key=key))
+path.write_text(head + body.rstrip("\n") + "\n")
+LOCK
+  git add -- Cargo.lock
+}
+
 case "$mode" in
   all)
     delete_upstream_only
     rename_paths
     rewrite_all
+    sort_lockfile
     pin_backend
     ;;
   no-delete)
