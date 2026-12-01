@@ -40,6 +40,13 @@ if grep -rn -E 'releases/download|install-backend|enable-cli' ui scripts --inclu
   fail "the plugin must not download, install or link a backend"
 fi
 
+# The shell addresses the plugin by its id, maitri.mail; maitri-mail is the
+# binary. An argv list such as ['maitri-shell', 'shell', 'summon', ...] is a
+# plugin-id context the rebrand must catch too.
+if grep -rnE "\b(summon|toggle|hide|call)[\"']?,?[[:space:]]+[\"']?maitri-mail\b" ui scripts --include='*.qml' --include='*.js' --include='*.py' --include='*.sh'; then
+  fail "a shell summon/toggle/hide/call names the binary maitri-mail instead of the plugin id maitri.mail"
+fi
+
 # The heart seal replaces upstream's M everywhere the mark is drawn. A sync that
 # resolves a conflict toward upstream's side brings the M back.
 grep -q 'd="M10 19L32 35L54 19"' ui/assets/maitri-mail.svg && grep -q 'class="accent"' ui/assets/maitri-mail.svg \
@@ -79,11 +86,17 @@ grep -qF "$placeholder)" tools/sync-upstream.sh || fail "tools/sync-upstream.sh 
   printf 'github: someone\n' > "$repo/.github/FUNDING.yml"
   printf '[package]\nname = "x"\nversion = "1.2.3"\n' > "$repo/Cargo.toml"
   printf '{"apiVersion": 1}\n' > "$repo/backend-api.json"
+  # The plugin id in an argv list, as upstream's notify-mail.py writes it. The
+  # brand is assembled so this file holds no upstream token itself.
+  brand=oma; brand+=mail
+  printf "argv = ['x', 'shell', 'summon', '%s', s]\nargs = [\"toggle\", \"%s\"]\n" "$brand" "$brand" > "$repo/probe.py"
   cd "$repo"
   git init -q -b upstream
   git add -A
   tools/rebrand.sh --all
   [[ $(git ls-files .github) == "$placeholder" ]] || fail "rebrand --all must delete upstream's .github/ but keep $placeholder"
+  [[ $(<probe.py) == "argv = ['x', 'shell', 'summon', 'maitri.mail', s]"$'\n''args = ["toggle", "maitri.mail"]' ]] \
+    || fail "rebrand must map the plugin id in an argv list to maitri.mail: $(<probe.py)"
 )
 mkdir -p "$tmp/bin"
 printf '#!/bin/sh\nprintf "maitri-mail 0.0.0\\n"\n' > "$tmp/bin/maitri-mail"

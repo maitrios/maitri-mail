@@ -152,6 +152,7 @@ PERL_REWRITE='
     for my $i (0..$#p) { my $t = $p[$i]; s/\Q$t\E/\x01P${i}\x01/g; }
     s/((?:summon|toggle|hide|call|serviceFor)\(\s*)"omamail"/$1"maitri.mail"/g;
     s/(\bshell\s+(?:summon|toggle|hide|call)\s+)omamail\b/$1maitri.mail/g;
+    s/(["\x27](?:summon|toggle|hide|call)["\x27],\s*)(["\x27])omamail\2/$1$2maitri.mail$2/g;
     s/(\bplugin\s+(?:add|enable|disable|update|remove)\s+)omamail\b/$1maitri.mail/g;
     s/(\bid"?\s*:\s*)"omamail"/$1"maitri.mail"/g;
     s/(\bid\s*[!=]==?\s*)"omamail"/$1"maitri.mail"/g;

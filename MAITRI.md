@@ -35,7 +35,7 @@ By hand, without the workflow: `tools/sync-upstream.sh v0.10.9` advances `upstre
 
 | Upstream | maitri mail | Where |
 |---|---|---|
-| plugin id `omamail` | `maitri.mail` | `summon/toggle/hide/call/serviceFor("…")`, `shell summon …`, `plugin enable …`, `id: "…"`, `id === "…"`, `moduleName`, `plugin_id=` |
+| plugin id `omamail` | `maitri.mail` | `summon/toggle/hide/call/serviceFor("…")`, `shell summon …`, argv lists (`'summon', '…'`), `plugin enable …`, `id: "…"`, `id === "…"`, `moduleName`, `plugin_id=` |
 | `omamail::`, `fn omamail(` | `maitri_mail::`, `maitri_mail(` | Rust crate paths and functions |
 | `x_omamail_y` | `x_maitri_mail_y` | snake_case identifiers |
 | `omamailFoo` | `maitriMailFoo` | camelCase identifiers |
