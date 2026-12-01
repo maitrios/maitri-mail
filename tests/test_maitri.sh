@@ -64,7 +64,7 @@ if grep -rnP '(?<![\w.$])Color\.(?!qml\b)(?=[A-Za-z_])|\btarget:\s*Color\b(?![.\
   fail "read the palette as Commons.Color (import qs.Commons as Commons); a bare Color is undefined on Qt 6.12"
 fi
 
-for dropped in app install.sh install.ps1 docs/index.html scripts/link-plugin.sh scripts/publish.sh \
+for dropped in app install.sh install.ps1 docs/index.html docs/privacy.html docs/terms.html scripts/link-plugin.sh scripts/publish.sh \
     scripts/install-backend.sh .github/workflows/pages.yml .github/workflows/native-credentials.yml; do
   [[ ! -e $dropped ]] || fail "$dropped is on maitri-mail's delete list but came back"
 done

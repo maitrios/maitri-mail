@@ -60,7 +60,7 @@ Protected tokens survive untouched: `huacnlee/omamail`, `huacnlee.github.io/omam
 `DELETE_LIST` in `tools/rebrand.sh` is applied on every sync, so these never come back:
 
 - upstream `.github/` (CI, Pages, funding), `.agents/` and `.codex/` maintainer prompts
-- `install.sh`, `install.ps1` and the Pages site `docs/index.html`
+- `install.sh`, `install.ps1` and the Pages site (`docs/index.html`, and the privacy policy and terms written for omamail's shipped Google OAuth client)
 - `app/`, the standalone Qt desktop host and its macOS, Windows and Linux packaging
 - upstream's GitHub release, binary download and pin machinery (`scripts/publish*.sh`, `release-*.sh`, `bump.sh`, `install-backend.sh`, `uninstall-backend.sh`) and their tests
 - `scripts/link-plugin.sh`, the third-party plugin dev link

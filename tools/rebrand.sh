@@ -63,6 +63,11 @@ DELETE_LIST=(
   'install.sh'
   'install.ps1'
   'docs/index.html'
+  # The Pages site's privacy policy and terms, written for omamail's own
+  # shipped Google OAuth client. maitri ships no client and hosts no site.
+  'docs/privacy.html'
+  'docs/terms.html'
+  'docs/legal.css'
   'tests/test_website_install.py'
   # The standalone Qt desktop app and its macOS, Windows and Linux archives.
   # maitri ships the shell plugin only.
