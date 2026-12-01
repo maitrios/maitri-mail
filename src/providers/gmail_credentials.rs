@@ -374,7 +374,7 @@ mod tests {
             (Some(SHIPPED), Some("GOCSPX-shipped\n")),
             (Some(SHIPPED), Some("GOCSPX\0shipped")),
         ] {
-            assert!(builtin_from(id, secret).is_none(), "{id:?} {secret:?}");
+            assert!(builtin_from(id, secret).is_none(), "an invalid shipped client was accepted");
         }
     }
     #[test]
