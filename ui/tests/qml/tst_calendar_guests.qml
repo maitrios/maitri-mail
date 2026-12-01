@@ -125,7 +125,11 @@ Item {
       fixture.updates = []
       fixture.deleteAsked = null
       fixture.events = [event()]
+      // The agenda lists the visible month's events from the fixture clock on,
+      // so both are pinned to the event: left to the real date, the month moves
+      // on and the agenda comes up empty.
       view.visibleWeek = new Date(2026, 9, 25)
+      view.visibleMonth = new Date(2026, 9, 1)
       fixture.nowMs = Date.UTC(2026, 9, 25, 12)
       view.setView("week")
       wait(50)

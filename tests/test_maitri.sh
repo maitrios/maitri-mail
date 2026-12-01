@@ -40,6 +40,13 @@ if grep -rn -E 'releases/download|install-backend|enable-cli' ui scripts --inclu
   fail "the plugin must not download, install or link a backend"
 fi
 
+# The shell addresses the plugin by its id, maitri.mail; maitri-mail is the
+# binary. An argv list such as ['maitri-shell', 'shell', 'summon', ...] is a
+# plugin-id context the rebrand must catch too.
+if grep -rnE "\b(summon|toggle|hide|call)[\"']?,?[[:space:]]+[\"']?maitri-mail\b" ui scripts --include='*.qml' --include='*.js' --include='*.py' --include='*.sh'; then
+  fail "a shell summon/toggle/hide/call names the binary maitri-mail instead of the plugin id maitri.mail"
+fi
+
 # The heart seal replaces upstream's M everywhere the mark is drawn. A sync that
 # resolves a conflict toward upstream's side brings the M back.
 grep -q 'd="M10 19L32 35L54 19"' ui/assets/maitri-mail.svg && grep -q 'class="accent"' ui/assets/maitri-mail.svg \
@@ -57,7 +64,7 @@ if grep -rnP '(?<![\w.$])Color\.(?!qml\b)(?=[A-Za-z_])|\btarget:\s*Color\b(?![.\
   fail "read the palette as Commons.Color (import qs.Commons as Commons); a bare Color is undefined on Qt 6.12"
 fi
 
-for dropped in app install.sh install.ps1 docs/index.html scripts/link-plugin.sh scripts/publish.sh \
+for dropped in app install.sh install.ps1 docs/index.html docs/privacy.html docs/terms.html scripts/link-plugin.sh scripts/publish.sh \
     scripts/install-backend.sh .github/workflows/pages.yml .github/workflows/native-credentials.yml; do
   [[ ! -e $dropped ]] || fail "$dropped is on maitri-mail's delete list but came back"
 done
@@ -79,11 +86,21 @@ grep -qF "$placeholder)" tools/sync-upstream.sh || fail "tools/sync-upstream.sh 
   printf 'github: someone\n' > "$repo/.github/FUNDING.yml"
   printf '[package]\nname = "x"\nversion = "1.2.3"\n' > "$repo/Cargo.toml"
   printf '{"apiVersion": 1}\n' > "$repo/backend-api.json"
+  # The plugin id in an argv list, as upstream's notify-mail.py writes it. The
+  # brand is assembled so this file holds no upstream token itself.
+  brand=oma; brand+=mail
+  printf "argv = ['x', 'shell', 'summon', '%s', s]\nargs = [\"toggle\", \"%s\"]\n" "$brand" "$brand" > "$repo/probe.py"
+  # Upstream's lock is sorted with the old name; the rename must re-sort it.
+  printf '# lock\nversion = 4\n\n[[package]]\nname = "a"\nversion = "1.0.0"\n\n[[package]]\nname = "n"\nversion = "1.0.0"\n\n[[package]]\nname = "%s"\nversion = "1.2.3"\n' "$brand" > "$repo/Cargo.lock"
   cd "$repo"
   git init -q -b upstream
   git add -A
   tools/rebrand.sh --all
   [[ $(git ls-files .github) == "$placeholder" ]] || fail "rebrand --all must delete upstream's .github/ but keep $placeholder"
+  [[ $(<probe.py) == "argv = ['x', 'shell', 'summon', 'maitri.mail', s]"$'\n''args = ["toggle", "maitri.mail"]' ]] \
+    || fail "rebrand must map the plugin id in an argv list to maitri.mail: $(<probe.py)"
+  [[ $(grep '^name' Cargo.lock | tr '\n' ' ') == 'name = "a" name = "maitri-mail" name = "n" ' ]] \
+    || fail "rebrand --all must re-sort Cargo.lock after renaming the package"
 )
 mkdir -p "$tmp/bin"
 printf '#!/bin/sh\nprintf "maitri-mail 0.0.0\\n"\n' > "$tmp/bin/maitri-mail"

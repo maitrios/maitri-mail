@@ -2,13 +2,14 @@
 
 Open Settings and choose Add mailbox, then select your provider.
 
-**Gmail** signs in with Google directly. Google issues Gmail API access per
-project, so this route needs an OAuth client you create once — the setup page
-walks through it. In exchange it gets labels, conversations, Gmail's own search
-syntax, and a "report spam" that Google actually learns from.
+**Gmail** signs in with Google directly. maitri builds the `maitri-mail`
+package from source without a shipped Google OAuth client, so create your own
+client once; the setup page walks through it. In exchange Gmail gets labels,
+conversations, Gmail's own search syntax, and a "report spam" that Google
+actually learns from.
 
-Calendar rides the same sign-in but is a separate API: enable **Google
-Calendar API** in the Cloud project too, alongside Gmail API, from
+Calendar rides the same sign-in but is a separate API. With your own client,
+enable **Google Calendar API** in the Cloud project too, alongside Gmail API, from
 [the API library](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com)
 or `gcloud services enable calendar-json.googleapis.com`. Skipping this step
 does not surface as a missing-permission message — the calendar panel just
@@ -16,6 +17,18 @@ answers every request with a generic "Google calendar request failed. Sign in
 again and check Calendar access," because the native backend deliberately
 withholds the server's own error text. If calendar requests fail right after
 a fresh sign-in, check the Cloud project's enabled APIs before anything else.
+
+Recipient suggestions from Google Contacts use the same client and are
+optional. The sign-in asks for `contacts.readonly` and
+`contacts.other.readonly` (the saved contacts and "Other contacts") on top of
+the mail and calendar scopes, and reads them through the People API. With your
+own client, enable **People API** in the Cloud project
+([API library](https://console.cloud.google.com/apis/library/people.googleapis.com)
+or `gcloud services enable people.googleapis.com`) and add both scopes to the
+OAuth consent screen's Data Access list. Without them, or if you untick them
+when signing in, suggestions come only from local sources and mail keeps
+working. A mailbox signed in before maitri mail 0.12.0 has a grant without the
+contacts scopes: sign it out and in again to get Google Contacts suggestions.
 
 Calendar sync reads the account's **primary** calendar only. A secondary,
 shared, or delegated calendar — including the separate "Birthdays" calendar

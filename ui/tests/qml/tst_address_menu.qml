@@ -23,7 +23,7 @@ Item {
       id: "message-9",
       subject: "Activity on Sprint board",
       from: ({ display: "Boards", email: "boards@example.com" }),
-      to: [({ display: "Reader", email: "reader@example.com" })],
+      to: [({ display: "Reader", email: "reader@example.com" }), ({ display: "Second", email: "second@example.com" })],
       cc: [({ display: "Other", email: "other@example.com" })],
       fullTime: "24 August 2026",
       starred: false
@@ -121,11 +121,19 @@ Item {
       compare(addressMenu.addresses[0].name, "Boards")
     }
 
+    // Each of To, Cc and Bcc is its own line, and a right-click on one asks
+    // among that line's addresses.
     function test_a_right_click_on_the_recipients_asks_which_one() {
-      rightClick(lineShowing("· 24 August 2026"))
+      rightClick(lineShowing("To: "))
       compare(addressMenu.choosing, true)
       compare(addressMenu.addresses.length, 2)
-      compare(addressMenu.addresses[1].email, "other@example.com")
+      compare(addressMenu.addresses[1].email, "second@example.com")
+    }
+
+    function test_a_right_click_on_the_cc_line_offers_its_address() {
+      rightClick(lineShowing("Cc: "))
+      compare(addressMenu.addresses.length, 1)
+      compare(addressMenu.chosen, "other@example.com")
     }
 
     function test_a_list_handed_over_directly_opens_the_menu() {

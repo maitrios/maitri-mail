@@ -41,6 +41,17 @@ Choose a provider in Settings. Gmail needs a Google OAuth client, and Outlook an
 
 See [mailbox setup](docs/MAILBOXES.md) for provider instructions and limitations, including Microsoft 365 and Proton Mail Bridge.
 
+## Text size
+
+maitri mail follows the maitri font settings, so the whole window (text, icons and spacing) scales with `base-size` in `~/.config/maitri/shell.toml`:
+
+```toml
+[font]
+base-size = 14
+```
+
+The change applies without a restart. To enlarge only the message body, use `Ctrl+=` / `Ctrl+-` / `Ctrl+0` in the reader; the zoom is remembered. Prefer these over `QT_SCALE_FACTOR`, which scales the window like an image, halves the usable space at `2` and blurs at fractional values.
+
 ## Where things live
 
 | Path | What |

@@ -35,7 +35,7 @@ By hand, without the workflow: `tools/sync-upstream.sh v0.10.9` advances `upstre
 
 | Upstream | maitri mail | Where |
 |---|---|---|
-| plugin id `omamail` | `maitri.mail` | `summon/toggle/hide/call/serviceFor("…")`, `shell summon …`, `plugin enable …`, `id: "…"`, `id === "…"`, `moduleName`, `plugin_id=` |
+| plugin id `omamail` | `maitri.mail` | `summon/toggle/hide/call/serviceFor("…")`, `shell summon …`, argv lists (`'summon', '…'`), `plugin enable …`, `id: "…"`, `id === "…"`, `moduleName`, `plugin_id=` |
 | `omamail::`, `fn omamail(` | `maitri_mail::`, `maitri_mail(` | Rust crate paths and functions |
 | `x_omamail_y` | `x_maitri_mail_y` | snake_case identifiers |
 | `omamailFoo` | `maitriMailFoo` | camelCase identifiers |
@@ -49,7 +49,7 @@ By hand, without the workflow: `tools/sync-upstream.sh v0.10.9` advances `upstre
 
 Protected tokens survive untouched: `huacnlee/omamail`, `huacnlee.github.io/omamail`, `github.com/basecamp/omarchy`, `omacom/omarchy`, `omarchy.org`, one JMAP fixture whose byte size a test asserts, and the keyring identifiers (`service=omamail` and the older `service=omarchy-gmail` in Secret Service attributes, `org.omamail.credentials.v1` and the `omamail:v1:` id prefix on macOS and Windows) so an omamail user's saved sign-ins are found without a secret migration. Two Omarchy documentation links are rewritten to `docs/maitri-shell.md` in maitri. Paths are renamed with the same rules (`ui/components/OmamailLogo.qml` → `ui/components/MaitriMailLogo.qml`).
 
-`--all` also applies omamail's own release pin commit: a tag is cut before omamail's release workflow advances `backend-version` and folds the unreleased API step in `backend-api.json`, so the tag tree still pins the previous backend. maitri builds the backend from the same tree, so `backend-version` becomes the Cargo version and the contract is folded exactly as `scripts/package-backend.py pin` does upstream.
+`--all` also applies omamail's own release pin commit: a tag is cut before omamail's release workflow advances `backend-version` and folds the unreleased API step in `backend-api.json`, so the tag tree still pins the previous backend. maitri builds the backend from the same tree, so `backend-version` becomes the Cargo version and the contract is folded exactly as `scripts/package-backend.py pin` does upstream. It also re-sorts `Cargo.lock`'s `[[package]]` entries after the package rename, the way Cargo orders them, so `--locked` builds and later lockfile merges see the order Cargo would write.
 
 `tools/rebrand.sh --check` fails on any unprotected brand token or branded path; CI, `make test` (through `tests/test_maitri.sh`) and the release workflow run it.
 
@@ -60,8 +60,8 @@ Protected tokens survive untouched: `huacnlee/omamail`, `huacnlee.github.io/omam
 `DELETE_LIST` in `tools/rebrand.sh` is applied on every sync, so these never come back:
 
 - upstream `.github/` (CI, Pages, funding), `.agents/` and `.codex/` maintainer prompts
-- `install.sh`, `install.ps1` and the Pages site `docs/index.html`
-- `app/`, the standalone Qt desktop host and its macOS, Windows and Linux packaging
+- `install.sh`, `install.ps1` and the Pages site (`docs/index.html`, and the privacy policy and terms written for omamail's shipped Google OAuth client)
+- `app/`, the standalone Qt desktop host and its macOS, Windows and Linux packaging, and `tests/test_tooltip_text.py`, which loads the host's `app/qml/styles` tooltip
 - upstream's GitHub release, binary download and pin machinery (`scripts/publish*.sh`, `release-*.sh`, `bump.sh`, `install-backend.sh`, `uninstall-backend.sh`) and their tests
 - `scripts/link-plugin.sh`, the third-party plugin dev link
 
@@ -80,6 +80,9 @@ Expect sync conflicts in these files; resolve toward maitri's side unless upstre
 | `README.md`, `MAITRI.md`, `AGENTS.md` (last section), `docs/BACKEND-RUNTIME.md` (opening) | maitri documentation. |
 | `manifest.json` | `homepage`; the suggested toggle binding is `SUPER + ALT + M` (upstream's `SUPER + SHIFT + G` is Signal in maitri). |
 | `ui/components/SettingsPage.qml`, `scripts/default-mail.sh`, `ui/components/HeySetupPage.qml`, `docs/MAILBOXES.md` | Same binding suggestion; no claim that maitri binds `SUPER+SHIFT+E` to HEY or installs hey-cli; removal is the `maitri-mail` package (Install › Mail, Remove › Mail). |
+| `docs/MAILBOXES.md` (Gmail), `README.md` (Add your mailbox) | omamail's release builds compile in its own Google OAuth client (`MAITRI_MAIL_GOOGLE_CLIENT_ID` / `_SECRET` after the rebrand, read with `option_env!`). maitri-pkgs builds without them, so `auth.builtinClient` answers empty and the docs say to create your own client. |
+| `docs/MAILBOXES.md` (Google Contacts) | Upstream's optional `contacts.readonly` / `contacts.other.readonly` scopes ride on omamail's shipped client, whose Cloud project already has the People API. maitri users bring their own project, so the docs say to enable the People API, add both scopes to the consent screen, and sign existing mailboxes in again. |
+| `docs/BACKEND-RUNTIME.md` (Shipped Google OAuth client), `docs/SPEC.md` (Authentication) | A note that maitri's build and release workflow pass no client, so `auth.builtinClient` answers empty strings and `--shipped-google-client` is never run. |
 | `ui/assets/maitri-mail.svg`, `docs/images/maitri-mail.svg`, `ui/components/GmailIcon.qml`, `ui/components/MaitriMailLogo.qml`, `scripts/notify-mail.py` (icon painting), `tests/test_notification.py`, `ui/tests/qml/tst_maitri_mail_logo.qml`, `ui/tests/qml/tst_bar_widget_icon.qml` | The maitri heart seal mark: a frame and V fold in the foreground with a heart in the accent, replacing omamail's M. The SVG marks shapes with `class="foreground"` / `class="accent"` and `notify-mail.py` paints by class. Always resolve toward maitri's side; `tests/test_maitri.sh` fails if the M comes back. |
 | `ui/App.qml`, `ui/BarWidget.qml`, `ui/Service.qml`, `ui/components/{ActionIcon,GmailIcon,IconButton,IconTextButton,ProviderLogo}.qml`, `ui/tests/qml/tst_{calendar_settings,event_suggestions,load_more,message_list_press,notification_open,setup_name_field,sidebar_fold}.qml`, `tests/test_source.sh` | Qt 6.12's QtQuick `Color` type shadows the `qs.Commons` palette singleton, so these files `import qs.Commons as Commons` and read `Commons.Color`. Ported from omamail's open PRs #346 and #347 (the same diff) ahead of a release that carries it. Once a release has it the sync merges cleanly and the delta is gone; if upstream qualifies it differently, resolve toward upstream. `tests/test_maitri.sh` fails on any bare `Color.` read under `ui/`, so a sync that brings one back is caught. |
 | `ui/tests/qml/tst_imap_credential_control_bytes.qml` | The data-driven loop counts with `code`, not `byte`. `byte` is an ECMAScript future-reserved word: Qt's QML document parser rejects it as an identifier, so upstream's copy fails to compile under the Qt the CI job installs, while the `.js` library parser accepts it (hence `var byte` in `ui/providers/ImapProtocol.js` and friends). Not yet reported upstream; report it, then drop this row and take upstream's copy once a release carries the rename. |
