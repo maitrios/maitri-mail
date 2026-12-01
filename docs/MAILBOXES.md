@@ -18,6 +18,18 @@ again and check Calendar access," because the native backend deliberately
 withholds the server's own error text. If calendar requests fail right after
 a fresh sign-in, check the Cloud project's enabled APIs before anything else.
 
+Recipient suggestions from Google Contacts use the same client and are
+optional. The sign-in asks for `contacts.readonly` and
+`contacts.other.readonly` (the saved contacts and "Other contacts") on top of
+the mail and calendar scopes, and reads them through the People API. With your
+own client, enable **People API** in the Cloud project
+([API library](https://console.cloud.google.com/apis/library/people.googleapis.com)
+or `gcloud services enable people.googleapis.com`) and add both scopes to the
+OAuth consent screen's Data Access list. Without them, or if you untick them
+when signing in, suggestions come only from local sources and mail keeps
+working. A mailbox signed in before maitri mail 0.12.0 has a grant without the
+contacts scopes: sign it out and in again to get Google Contacts suggestions.
+
 Calendar sync reads the account's **primary** calendar only. A secondary,
 shared, or delegated calendar — including the separate "Birthdays" calendar
 Google generates from Contacts — is never fetched, and editing one has no

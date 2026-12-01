@@ -37,8 +37,9 @@ Three plugin entry points (`manifest.kinds`):
 
 ## Authentication
 
-Release backends ship a Google desktop OAuth client compiled in from CI
-secrets (see BACKEND-RUNTIME.md). A user may still create their own client,
+Upstream's release backends ship a Google desktop OAuth client compiled in
+from CI secrets (see BACKEND-RUNTIME.md). maitri mail builds without one, so
+maitri users always create their own client. A user may still create their own client,
 guided by an in-app four-step walkthrough; it always takes precedence, and
 development builds ship none.
 

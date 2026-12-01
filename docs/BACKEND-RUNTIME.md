@@ -96,6 +96,8 @@ Queries are `role:<inbox|sent|drafts|archive|junk|trash> [unseen] [flagged]` or 
 
 ## Shipped Google OAuth client (API 9)
 
+maitri mail builds without a shipped client: maitri's release workflow and maitri-pkgs never set `MAITRI_MAIL_GOOGLE_CLIENT_ID` or `MAITRI_MAIL_GOOGLE_CLIENT_SECRET` and never run `--shipped-google-client`, so `auth.builtinClient` answers empty strings and every Gmail mailbox uses the user's own client. The rest of this section describes upstream's release builds.
+
 Release backends compile in a Google desktop OAuth client from the repository secrets `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. The release workflow passes them as `MAITRI_MAIL_GOOGLE_CLIENT_ID` and `MAITRI_MAIL_GOOGLE_CLIENT_SECRET` only to the `cargo build --release` steps; test steps, CI and development builds never receive them and ship no client. Every release contract run passes `--shipped-google-client`, so a missing or malformed secret fails the release instead of publishing a build without the client. Google treats a desktop client's secret as not confidential: this keeps the values out of the source tree and logs, not out of the binary.
 
 `auth.builtinClient {}` answers `{clientId, clientSecret}`, both empty strings when the build ships none. The UI asks once per account manager on API 9 or newer and validates the answer itself. The user's own client in `credentials.json` always wins, then a client shared from another account, then the shipped one; the backend's Gmail token refresh resolves the same order. Only an absent file, or one naming no usable client, falls back to the shipped client: an unsafe, oversized or malformed file stays an error.
