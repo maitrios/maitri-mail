@@ -227,11 +227,14 @@ assert.equal(a.pendingLimit(['one'], 'two'),'')
   assert.strictEqual(whole.accountId, A, "and whose calendar")
   // Two whole days, and an evening that runs past midnight: the form holds
   // one day, so the notes carry what the message put.
+  // eventPrefill reads the year from the real clock, so a 2026 fixture names
+  // its year once the clock has left 2026.
+  const in2026 = new Date().getFullYear() === 2026 ? "" : " 2026"
   const twoDays = a.eventPrefill({ title: "Offsite", startMs: new Date(2026, 9, 2).getTime(), endMs: new Date(2026, 9, 4).getTime(), allDay: true })
-  assert.strictEqual(twoDays.description, "All day through Sat 3 Oct, as the message put it.")
+  assert.strictEqual(twoDays.description, "All day through Sat 3 Oct" + in2026 + ", as the message put it.")
   const late = a.eventPrefill({ title: "Party", startMs: sep12, endMs: sep12 + 5 * 3600000, notes: "Bring wine" })
   assert.strictEqual(new Date(late.endMs).getHours(), 23)
   assert.strictEqual(new Date(late.endMs).getMinutes(), 59)
-  assert.strictEqual(late.description, "Bring wine\n\nThe message has it ending Sun 13 Sep, 00:00.")
+  assert.strictEqual(late.description, "Bring wine\n\nThe message has it ending Sun 13 Sep" + in2026 + ", 00:00.")
   assert.strictEqual(a.eventPrefill({ title: "T", startMs: sep12, endMs: sep12 + 3600000 }).accountId, "")
 }
