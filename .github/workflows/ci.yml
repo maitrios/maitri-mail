@@ -59,10 +59,34 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+    env:
+      # Dependabot's runs see Dependabot secrets, not Actions variables, so the id can come from either.
+      CI_APP_ID: ${{ vars.MAITRI_CI_APP_ID || secrets.MAITRI_CI_APP_ID }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # maitri is private to the enterprise, and GITHUB_TOKEN only reads this repo. Without the App the clone
+      # is anonymous, as it was while the repos were public.
+      - name: Token for maitri
+        id: maitri
+        if: env.CI_APP_ID != ''
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ env.CI_APP_ID }}
+          private-key: ${{ secrets.MAITRI_CI_APP_PRIVATE_KEY }}
+          owner: maitrios
+          repositories: maitri
+          permission-contents: read
       - name: Fetch maitri's shell for the API compatibility check
-        run: git clone --quiet --depth 1 --filter=blob:none --sparse https://github.com/maitrios/maitri.git "$RUNNER_TEMP/maitri" && git -C "$RUNNER_TEMP/maitri" sparse-checkout set shell
+        env:
+          TOKEN: ${{ steps.maitri.outputs.token }}
+        run: |
+          if [[ -n $TOKEN ]]; then
+            export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/maitrios/.extraheader
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+            export GIT_CONFIG_VALUE_0
+          fi
+          git clone --quiet --depth 1 --filter=blob:none --sparse https://github.com/maitrios/maitri.git "$RUNNER_TEMP/maitri"
+          git -C "$RUNNER_TEMP/maitri" sparse-checkout set shell
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "20"
