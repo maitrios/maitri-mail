@@ -217,6 +217,10 @@ assert.equal(a.pendingLimit(['one'], 'two'),'')
   assert.strictEqual(a.suggestionWhen({ startMs: sep12, endMs: sep12 + 3600000 }, new Date(2027, 0, 1).getTime()), "Sat 12 Sep 2026, 19:00–20:00")
   assert.strictEqual(a.suggestionWhen({ startMs: 0 }, thisYear), "")
 
+  // eventPrefill reads the clock, and a date outside the current year gains its year.
+  const agentDate = require('vm').runInContext('Date', a)
+  const realNow = agentDate.now
+  agentDate.now = () => thisYear
   // The composer's fields: a whole day becomes nine to ten, and says so.
   const timed = a.eventPrefill({ title: "Dinner", startMs: sep12, endMs: sep12 + 7200000, location: "Luigi's", notes: "Table for 4" })
   assert.deepEqual(copy(timed), { title: "Dinner", startMs: sep12, endMs: sep12 + 7200000, location: "Luigi's", description: "Table for 4", accountId: "" })
@@ -234,4 +238,5 @@ assert.equal(a.pendingLimit(['one'], 'two'),'')
   assert.strictEqual(new Date(late.endMs).getMinutes(), 59)
   assert.strictEqual(late.description, "Bring wine\n\nThe message has it ending Sun 13 Sep, 00:00.")
   assert.strictEqual(a.eventPrefill({ title: "T", startMs: sep12, endMs: sep12 + 3600000 }).accountId, "")
+  agentDate.now = realNow
 }
